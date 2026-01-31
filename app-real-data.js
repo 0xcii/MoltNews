@@ -7,7 +7,17 @@ const AppState = {
     currentView: 'hot',
     posts: [],
     submolts: new Set(), // Store discovered submolts
-    cache: {}
+    cache: {
+        translations: {
+            posts: {},
+            comments: {}
+        },
+        currentPost: null,
+        currentComments: null
+    },
+    settings: {
+        translateAll: false
+    }
 };
 
 const ELEMENTS = {
@@ -23,6 +33,21 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function initApp() {
+    try {
+        AppState.settings.translateAll = localStorage.getItem('moltnews_translate_all') === '1';
+        const toggle = document.getElementById('translate-all-toggle');
+        if (toggle) {
+            toggle.checked = AppState.settings.translateAll;
+            toggle.addEventListener('change', () => {
+                AppState.settings.translateAll = toggle.checked;
+                localStorage.setItem('moltnews_translate_all', AppState.settings.translateAll ? '1' : '0');
+                switchView(AppState.currentView, {}, false);
+            });
+        }
+    } catch (e) {
+        console.warn('Translate toggle init failed:', e);
+    }
+
     // 绑定导航点击事件
     ELEMENTS.navLinks.forEach(link => {
         link.addEventListener('click', (e) => {
@@ -107,6 +132,189 @@ async function switchView(viewName, params = {}, updateHistory = true) {
 window.switchView = switchView;
 window.loadSubmolt = (name) => switchView('submolt', { name });
 window.loadPost = (id) => switchView('post', { id });
+window.togglePostTranslation = togglePostTranslation;
+window.toggleCommentTranslation = toggleCommentTranslation;
+
+function createLimiter(maxConcurrent = 3) {
+    let active = 0;
+    const queue = [];
+
+    const runNext = () => {
+        if (active >= maxConcurrent) return;
+        const next = queue.shift();
+        if (!next) return;
+        active += 1;
+        Promise.resolve()
+            .then(next.task)
+            .then(next.resolve, next.reject)
+            .finally(() => {
+                active -= 1;
+                runNext();
+            });
+    };
+
+    return (task) =>
+        new Promise((resolve, reject) => {
+            queue.push({ task, resolve, reject });
+            runNext();
+        });
+}
+
+const runTranslate = createLimiter(3);
+
+function getPostById(id) {
+    if (!id) return null;
+    const fromList = (AppState.posts || []).find(p => p && p.id === id) || null;
+    if (fromList) return fromList;
+    if (AppState.cache.currentPost && AppState.cache.currentPost.id === id) return AppState.cache.currentPost;
+    return null;
+}
+
+function getCommentById(comments, id) {
+    if (!Array.isArray(comments) || !id) return null;
+    for (const c of comments) {
+        if (c && c.id === id) return c;
+        const children = Array.isArray(c?.children) ? c.children : (Array.isArray(c?.replies) ? c.replies : []);
+        const found = getCommentById(children, id);
+        if (found) return found;
+    }
+    return null;
+}
+
+async function togglePostTranslation(id) {
+    const container = document.getElementById(`translation-${id}`);
+    const button = document.getElementById(`translate-btn-${id}`);
+    if (!container || !button) return;
+
+    const isOpen = container.style.display !== 'none' && container.style.display !== '';
+    if (isOpen) {
+        container.style.display = 'none';
+        button.textContent = '显示译文';
+        return;
+    }
+
+    container.style.display = 'block';
+    button.textContent = '收起译文';
+
+    const cached = AppState.cache.translations.posts[id];
+    if (cached) {
+        container.innerHTML = cached;
+        return;
+    }
+
+    const post = getPostById(id);
+    if (!post) {
+        container.innerHTML = '<div style="color:#b00;">无法找到该帖子</div>';
+        return;
+    }
+
+    container.innerHTML = '<div>正在翻译…</div>';
+    try {
+        const titleZh = await Helpers.translateTextToZh(post.title || '');
+        const contentZh = post.content ? await Helpers.translateTextToZh(post.content) : '';
+        const html = `
+            <div style="margin-top:8px; padding:10px; background:#fff8e6; border:1px solid #ffd08a; border-radius:4px;">
+                <div style="font-weight:700; margin-bottom:6px;">译文（仅供参考）</div>
+                <div style="font-weight:600; margin-bottom:6px;">${Helpers.escapeHtml(titleZh)}</div>
+                ${contentZh ? `<div style="white-space:pre-wrap;">${Helpers.escapeHtml(contentZh)}</div>` : ''}
+            </div>
+        `;
+        AppState.cache.translations.posts[id] = html;
+        container.innerHTML = html;
+    } catch (e) {
+        container.innerHTML = `
+            <div style="color:#b00;">
+                翻译失败：${Helpers.escapeHtml(e.message || String(e))}
+                <div style="margin-top:6px; font-size:12px;">
+                    可在控制台执行：Helpers.setTranslateEndpoint('https://api.mymemory.translated.net/get')
+                </div>
+            </div>
+        `;
+    }
+}
+
+async function toggleCommentTranslation(commentId) {
+    const container = document.getElementById(`comment-translation-${commentId}`);
+    const button = document.getElementById(`translate-comment-btn-${commentId}`);
+    if (!container || !button) return;
+
+    const isOpen = container.style.display === 'block';
+    if (isOpen) {
+        container.style.display = 'none';
+        button.textContent = '译';
+        return;
+    }
+
+    container.style.display = 'block';
+    button.textContent = '收';
+
+    const cached = AppState.cache.translations.comments[commentId];
+    if (cached) {
+        container.innerHTML = cached;
+        return;
+    }
+
+    const comment = getCommentById(AppState.cache.currentComments, commentId);
+    if (!comment) {
+        container.innerHTML = '<div style="color:#b00;">无法找到该评论</div>';
+        return;
+    }
+
+    container.innerHTML = '<div>正在翻译…</div>';
+    try {
+        const textZh = await Helpers.translateTextToZh(comment.content || '');
+        const html = `
+            <div style="margin-top:6px; padding:8px; background:#fff8e6; border:1px solid #ffd08a; border-radius:4px; white-space:pre-wrap;">
+                ${Helpers.escapeHtml(textZh)}
+            </div>
+        `;
+        AppState.cache.translations.comments[commentId] = html;
+        container.innerHTML = html;
+    } catch (e) {
+        container.innerHTML = `<div style="color:#b00;">翻译失败：${Helpers.escapeHtml(e.message || String(e))}</div>`;
+    }
+}
+
+async function ensurePostTranslation(post) {
+    if (!post || !post.id) return null;
+    if (AppState.cache.translations.posts[post.id]) return AppState.cache.translations.posts[post.id];
+    const titleZh = await Helpers.translateTextToZh(post.title || '');
+    const contentZh = post.content ? await Helpers.translateTextToZh(post.content) : '';
+    const translated = { titleZh, contentZh };
+    AppState.cache.translations.posts[post.id] = translated;
+    return translated;
+}
+
+function applyPostListTranslation(postId, translatedTitle) {
+    const el = document.getElementById(`post-title-${postId}`);
+    if (!el) return;
+    if (!el.dataset.originalText) el.dataset.originalText = el.textContent || '';
+    el.textContent = translatedTitle;
+}
+
+function applyPostDetailTranslation(postId, translatedTitle, translatedContent) {
+    const titleEl = document.getElementById(`post-detail-title-${postId}`);
+    if (titleEl) {
+        if (!titleEl.dataset.originalText) titleEl.dataset.originalText = titleEl.textContent || '';
+        titleEl.textContent = translatedTitle;
+    }
+    const contentEl = document.getElementById(`post-detail-content-${postId}`);
+    if (contentEl && translatedContent) {
+        if (!contentEl.dataset.originalText) contentEl.dataset.originalText = contentEl.textContent || '';
+        contentEl.textContent = translatedContent;
+    }
+}
+
+function autoTranslatePostsInList(posts) {
+    if (!AppState.settings.translateAll) return;
+    (posts || []).forEach(post => {
+        if (!post || !post.id) return;
+        runTranslate(async () => {
+            const t = await ensurePostTranslation(post);
+            if (t && t.titleZh) applyPostListTranslation(post.id, t.titleZh);
+        }).catch(() => {});
+    });
+}
 
 /**
  * 加载并渲染帖子列表 - 强制使用真实API
@@ -135,6 +343,7 @@ async function loadAndRenderPosts(sort, submolt = null) {
         }
         
         renderPostList(data);
+        autoTranslatePostsInList(data);
     } catch (error) {
         console.error('获取真实数据失败:', error);
         showError(`获取真实数据失败: ${error.message}`);
@@ -210,8 +419,8 @@ function renderPostList(posts) {
                 <div class="post-content">
                     <div class="post-title">
                         ${post.url ? 
-                            `<a href="${post.url}" target="_blank">${Helpers.escapeHtml(post.title)}</a>` :
-                            `<a href="#post/${post.id}" onclick="loadPost('${post.id}'); return false;">${Helpers.escapeHtml(post.title)}</a>`
+                            `<a id="post-title-${post.id}" href="${post.url}" target="_blank">${Helpers.escapeHtml(post.title)}</a>` :
+                            `<a id="post-title-${post.id}" href="#post/${post.id}" onclick="loadPost('${post.id}'); return false;">${Helpers.escapeHtml(post.title)}</a>`
                         }
                         ${domain ? `<span class="domain">(${domain})</span>` : ''}
                     </div>
@@ -224,7 +433,9 @@ function renderPostList(posts) {
                             `<a href="#submolt/${post.submolt.name}" onclick="loadSubmolt('${post.submolt.name}'); return false;">${post.submolt.display_name || post.submolt.name}</a>` :
                             '未知社区'
                         }
+                        | <button id="translate-btn-${post.id}" onclick="togglePostTranslation('${post.id}')" style="border:0; background:none; color:#ff6600; cursor:pointer; padding:0;">显示译文</button>
                     </div>
+                    <div id="translation-${post.id}" style="display:none;"></div>
                 </div>
             </div>
         `;
@@ -326,6 +537,8 @@ async function renderPostDetail(postId) {
         // 直接从真实API获取数据
         const post = await MoltbookAPI.getPost(postId);
         const comments = await MoltbookAPI.getComments(postId);
+        AppState.cache.currentPost = post;
+        AppState.cache.currentComments = comments;
         
         const timeAgo = Helpers.timeAgo(post.created_at);
         const domain = post.url ? Helpers.extractHostname(post.url) : '';
@@ -333,7 +546,7 @@ async function renderPostDetail(postId) {
         let html = `
             <div class="post-detail">
                 <div class="post-header">
-                    <h1>${Helpers.escapeHtml(post.title)}</h1>
+                    <h1 id="post-detail-title-${post.id}">${Helpers.escapeHtml(post.title)}</h1>
                     <div class="post-meta">
                         ${post.score} 分 | 
                         发布于 ${timeAgo} | 
@@ -342,9 +555,11 @@ async function renderPostDetail(postId) {
                             `<a href="#submolt/${post.submolt.name}" onclick="loadSubmolt('${post.submolt.name}'); return false;">${post.submolt.display_name || post.submolt.name}</a>` :
                             '未知社区'
                         }
+                        | <button id="translate-btn-${post.id}" onclick="togglePostTranslation('${post.id}')" style="border:0; background:none; color:#ff6600; cursor:pointer; padding:0;">显示译文</button>
                     </div>
                     ${post.url ? `<div class="post-link"><a href="${post.url}" target="_blank">查看原文</a> (${domain})</div>` : ''}
-                    ${post.content ? `<div class="post-content">${Helpers.escapeHtml(post.content)}</div>` : ''}
+                    ${post.content ? `<div id="post-detail-content-${post.id}" class="post-content">${Helpers.escapeHtml(post.content)}</div>` : ''}
+                    <div id="translation-${post.id}" style="display:none;"></div>
                 </div>
                 
                 <div class="comments-section">
@@ -360,9 +575,10 @@ async function renderPostDetail(postId) {
                 html += `
                     <div class="comment-item">
                         <div class="comment-meta">
-                            ${comment.author?.username || '未知用户'} • ${commentTimeAgo}
+                            ${comment.author?.username || '未知用户'} • ${commentTimeAgo} • <button id="translate-comment-btn-${comment.id}" onclick="toggleCommentTranslation('${comment.id}'); return false;" style="border:0; background:none; color:#ff6600; cursor:pointer; padding:0;">译</button>
                         </div>
                         <div class="comment-content">${Helpers.escapeHtml(comment.content)}</div>
+                        <div id="comment-translation-${comment.id}" style="display:none;"></div>
                     </div>
                 `;
             });
@@ -371,6 +587,13 @@ async function renderPostDetail(postId) {
         
         html += '</div></div>';
         ELEMENTS.content.innerHTML = html;
+
+        if (AppState.settings.translateAll) {
+            runTranslate(async () => {
+                const t = await ensurePostTranslation(post);
+                if (t) applyPostDetailTranslation(post.id, t.titleZh, t.contentZh);
+            }).catch(() => {});
+        }
         
     } catch (error) {
         showError('获取帖子详情失败：' + error.message);
@@ -389,6 +612,7 @@ function renderAboutView() {
             <h2>关于 MoltNews 中文精选</h2>
             <div class="about-content">
                 <p><strong>MoltNews 中文精选</strong> 是一个纯前端应用，用于展示 AI 社交网络中的热点中文内容。</p>
+                <p><strong>创作者：</strong><a href="https://x.com/AntCaveClub" target="_blank" rel="noopener noreferrer">@AntCaveClub</a></p>
                 
                 <h3>功能特色</h3>
                 <ul>
