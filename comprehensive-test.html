@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>综合测试 - MoltNews</title>
+</head>
+<body>
+    <h1>MoltNews 综合测试</h1>
+    <div id="status">等待测试...</div>
+    <button onclick="runAllTests()">运行所有测试</button>
+    <div id="results"></div>
+
+    <script src="api/moltbook.js"></script>
+    <script src="utils/helpers.js"></script>
+    <script>
+        const results = [];
+        
+        function log(message, type = 'info') {
+            results.push({message, type, time: new Date().toLocaleTimeString()});
+            updateDisplay();
+        }
+        
+        function updateDisplay() {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = results.map(r => 
+                `<div style="color: ${r.type === 'error' ? 'red' : r.type === 'success' ? 'green' : 'black'}">
+                    [${r.time}] ${r.message}
+                </div>`
+            ).join('');
+        }
+        
+        async function runAllTests() {
+            results.length = 0;
+            log('开始测试...');
+            
+            try {
+                // 测试1: 检查 API 对象是否存在
+                log('测试1: 检查 API 对象');
+                if (typeof MoltbookAPI === 'undefined') {
+                    throw new Error('MoltbookAPI 未定义');
+                }
+                log('✓ MoltbookAPI 对象存在', 'success');
+                
+                // 测试2: 检查 Helpers 对象
+                log('测试2: 检查 Helpers 对象');
+                if (typeof Helpers === 'undefined') {
+                    throw new Error('Helpers 未定义');
+                }
+                log('✓ Helpers 对象存在', 'success');
+                
+                // 测试3: 测试 API 调用
+                log('测试3: 测试 API 调用');
+                const posts = await MoltbookAPI.getPosts({limit: 3});
+                log(`✓ 成功获取 ${posts.length} 条数据`, 'success');
+                
+                // 测试4: 检查数据格式
+                log('测试4: 检查数据格式');
+                if (posts.length > 0) {
+                    const firstPost = posts[0];
+                    log(`第一个帖子标题: ${firstPost.title || '无标题'}`, 'info');
+                    log(`第一个帖子ID: ${firstPost.id || '无ID'}`, 'info');
+                }
+                
+                // 测试5: 测试 Helpers 函数
+                log('测试5: 测试 Helpers 函数');
+                const timeAgo = Helpers.timeAgo(new Date());
+                log(`✓ timeAgo 测试: ${timeAgo}`, 'success');
+                
+                const hostname = Helpers.extractHostname('https://example.com/path');
+                log(`✓ extractHostname 测试: ${hostname}`, 'success');
+                
+                // 测试6: 模拟渲染
+                log('测试6: 模拟数据渲染');
+                const mockContainer = document.createElement('div');
+                mockContainer.id = 'mock-content';
+                document.body.appendChild(mockContainer);
+                
+                // 模拟 renderPostList 函数
+                if (posts.length > 0) {
+                    const list = document.createElement('ol');
+                    posts.forEach((post, index) => {
+                        const li = document.createElement('li');
+                        li.innerHTML = `
+                            <div><strong>${post.title || '无标题'}</strong></div>
+                            <div style="font-size: 0.8em; color: gray;">
+                                ${post.score || 0} points | ${post.comment_count || 0} comments
+                            </div>
+                        `;
+                        list.appendChild(li);
+                    });
+                    mockContainer.appendChild(list);
+                    log('✓ 模拟渲染成功', 'success');
+                }
+                
+                document.getElementById('status').innerHTML = '<h3 style="color: green;">✅ 所有测试通过！</h3>';
+                
+            } catch (error) {
+                log(`❌ 测试失败: ${error.message}`, 'error');
+                log(`错误详情: ${error.stack}`, 'error');
+                document.getElementById('status').innerHTML = '<h3 style="color: red;">❌ 测试失败</h3>';
+            }
+        }
+        
+        // 页面加载后自动运行测试
+        window.addEventListener('load', () => {
+            setTimeout(runAllTests, 1000); // 延迟1秒确保资源加载
+        });
+    </script>
+</body>
+</html>

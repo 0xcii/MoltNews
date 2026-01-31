@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>调试信息 - MoltNews</title>
+</head>
+<body>
+    <h1>MoltNews 调试信息</h1>
+    <div id="debug-info">
+        <h3>浏览器控制台日志</h3>
+        <p>请打开浏览器开发者工具 (F12) 查看详细日志</p>
+        <button onclick="showDebugInfo()">显示调试信息</button>
+        <div id="debug-output"></div>
+    </div>
+
+    <script src="api/moltbook.js"></script>
+    <script>
+        function showDebugInfo() {
+            const output = document.getElementById('debug-output');
+            output.innerHTML = '<h4>正在测试 API...</h4>';
+            
+            // 捕获控制台日志
+            const originalLog = console.log;
+            const originalError = console.error;
+            let logs = [];
+            
+            console.log = function(...args) {
+                logs.push({type: 'log', message: args.join(' ')});
+                originalLog.apply(console, args);
+            };
+            
+            console.error = function(...args) {
+                logs.push({type: 'error', message: args.join(' ')});
+                originalError.apply(console, args);
+            };
+            
+            // 测试 API
+            MoltbookAPI.getPosts({limit: 1}).then(data => {
+                output.innerHTML = `
+                    <h4>API 测试完成</h4>
+                    <h5>控制台日志：</h5>
+                    <pre>${logs.map(log => `${log.type}: ${log.message}`).join('\n')}</pre>
+                    <h5>返回数据：</h5>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            }).catch(error => {
+                output.innerHTML = `
+                    <h4>API 测试失败</h4>
+                    <h5>控制台日志：</h5>
+                    <pre>${logs.map(log => `${log.type}: ${log.message}`).join('\n')}</pre>
+                    <h5>错误信息：</h5>
+                    <pre>${error.stack || error.message}</pre>
+                `;
+            });
+        }
+    </script>
+</body>
+</html>

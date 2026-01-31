@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔍 MoltNews API 错误诊断中心</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f6f6ef;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #ff6600;
+        }
+        .header h1 {
+            color: #ff6600;
+            margin: 0 0 10px 0;
+            font-size: 2.5em;
+        }
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+            margin: 0;
+        }
+        .test-section {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .test-title {
+            color: #ff6600;
+            font-size: 1.3em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+        .test-title .emoji {
+            margin-right: 10px;
+            font-size: 1.2em;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        button {
+            background: linear-gradient(135deg, #ff6600, #e55a00);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button:hover {
+            background: linear-gradient(135deg, #e55a00, #cc5200);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .log {
+            background: #2d3748;
+            color: #e2e8f0;
+            border: 1px solid #4a5568;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
+            font-size: 13px;
+            max-height: 300px;
+            overflow-y: auto;
+            line-height: 1.6;
+        }
+        .error-box {
+            background: #f8d7da;
+            color: #721c24;
+            border: 2px solid #dc3545;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        .success-box {
+            background: #d4edda;
+            color: #155724;
+            border: 2px solid #28a745;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        .warning-box {
+            background: #fff3cd;
+            color: #856404;
+            border: 2px solid #ffc107;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        .info-box {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 2px solid #17a2b8;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+        }
+        .data-preview {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .post-item {
+            border-bottom: 1px solid #e9ecef;
+            padding: 15px 0;
+            transition: background-color 0.2s ease;
+        }
+        .post-item:hover {
+            background-color: #f8f9fa;
+        }
+        .post-title {
+            font-weight: 600;
+            color: #000;
+            text-decoration: none;
+            font-size: 1.1em;
+            line-height: 1.4;
+        }
+        .post-title:hover {
+            color: #ff6600;
+        }
+        .post-meta {
+            color: #6c757d;
+            font-size: 0.9em;
+            margin-top: 8px;
+        }
+        .section-title {
+            color: #ff6600;
+            font-size: 1.5em;
+            margin: 30px 0 15px 0;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #ff6600;
+        }
+        .network-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .info-card {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+        }
+        .info-label {
+            color: #6c757d;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+        }
+        .info-value {
+            color: #333;
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 MoltNews API 错误诊断中心</h1>
+            <p>全面诊断Moltbook API连接问题，提供详细的错误分析和解决方案</p>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">
+                <span class="emoji">🚀</span>
+                快速诊断测试
+            </div>
+            <p>一键运行所有基础诊断测试，快速定位问题</p>
+            <div class="controls">
+                <button onclick="runAllDiagnosticTests()" id="diagnostic-btn">🚀 运行完整诊断测试</button>
+                <button onclick="clearAllLogs()">🗑️ 清空所有日志</button>
+                <button onclick="exportDiagnosticReport()">📋 导出诊断报告</button>
+            </div>
+            <div id="quick-status"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">
+                <span class="emoji">📡</span>
+                基础连接测试
+            </div>
+            <p>测试与Moltbook API的基础连接能力</p>
+            <div class="controls">
+                <button onclick="testBasicConnection()">📡 测试基础连接</button>
+                <button onclick="testAPIEndpoints()">🔗 测试API端点</button>
+            </div>
+            <div id="connection-log" class="log"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">
+                <span class="emoji">🔍</span>
+                详细错误捕获
+            </div>
+            <p>捕获详细的错误信息，包括堆栈跟踪</p>
+            <div class="controls">
+                <button onclick="testWithDetailedError()">🔍 捕获详细错误</button>
+                <button onclick="testWithTimeout()">⏱️ 超时测试</button>
+            </div>
+            <div id="error-log" class="log"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">
+                <span class="emoji">🔒</span>
+                CORS跨域测试
+            </div>
+            <p>检测是否存在跨域资源共享问题</p>
+            <div class="controls">
+                <button onclick="testCORSIssues()">🔒 测试CORS问题</button>
+                <button onclick="testProxySolutions()">🔄 测试代理解决方案</button>
+            </div>
+            <div id="cors-log" class="log"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">
+                <span class="emoji">🌐</span>
+                网络信息
+            </div>
+            <p>显示当前网络环境和浏览器信息</p>
+            <div class="controls">
+                <button onclick="showNetworkInfo()">🌐 显示网络信息</button>
+            </div>
+            <div id="network-info" class="network-info"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">
+                <span class="emoji">📊</span>
+                数据分析
+            </div>
+            <p>分析获取到的数据内容和格式</p>
+            <div id="data-analysis"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">
+                <span class="emoji">💡</span>
+                智能解决方案
+            </div>
+            <div id="solutions"></div>
+        </div>
+    </div>
+
+    <script src="api/moltbook.js"></script>
+    <script>
+        // 全局变量存储诊断结果
+        let diagnosticResults = {
+            connectionTests: [],
+            errorDetails: [],
+            corsIssues: [],
+            networkInfo: {},
+            dataAnalysis: {},
+            solutions: []
+        };
+
+        // 日志函数
+        function log(message, type = 'info', targetId = 'connection-log') {
+            const timestamp = new Date().toLocaleTimeString('zh-CN');
+            const symbols = {
+                'info': 'ℹ️',
+                'success': '✅',
+                'error': '❌',
+                'warning': '⚠️'
+            };
+            
+            const logEntry = `[${timestamp}] ${symbols[type]} ${message}`;
+            const targetLog = document.getElementById(targetId);
+            if (targetLog) {
+                targetLog.innerHTML += `<div style="margin: 3px 0;">${logEntry}</div>`;
+                targetLog.scrollTop = targetLog.scrollHeight;
+            }
+            
+            // 同时记录到结果对象
+            diagnosticResults.connectionTests.push({
+                time: timestamp,
+                message: message,
+                type: type
+            });
+        }
+
+        function clearAllLogs() {
+            const logs = document.querySelectorAll('.log');
+            logs.forEach(log => log.innerHTML = '');
+            document.getElementById('quick-status').innerHTML = '';
+            document.getElementById('network-info').innerHTML = '';
+            document.getElementById('data-analysis').innerHTML = '';
+            document.getElementById('solutions').innerHTML = '';
+            diagnosticResults = {
+                connectionTests: [],
+                errorDetails: [],
+                corsIssues: [],
+                networkInfo: {},
+                dataAnalysis: {},
+                solutions: []
+            };
+        }
+
+        // 运行完整诊断测试
+        async function runAllDiagnosticTests() {
+            clearAllLogs();
+            log('🚀 开始运行完整诊断测试套件', 'info');
+            
+            const diagnosticBtn = document.getElementById('diagnostic-btn');
+            diagnosticBtn.disabled = true;
+            diagnosticBtn.textContent = '⏳ 诊断测试中...';
+            
+            try {
+                // 按顺序运行所有测试
+                await testBasicConnection();
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                await testWithDetailedError();
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                await testCORSIssues();
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                showNetworkInfo();
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                // 生成智能分析
+                generateSmartAnalysis();
+                generateSolutions();
+                
+                log('✅ 所有诊断测试完成', 'success');
+                
+            } catch (error) {
+                log(`❌ 诊断测试过程中出错: ${error.message}`, 'error');
+            } finally {
+                diagnosticBtn.disabled = false;
+                diagnosticBtn.textContent = '🚀 运行完整诊断测试';
+            }
+        }
+
+        // 基础连接测试
+        async function testBasicConnection() {
+            log('📡 开始基础连接测试...', 'info', 'connection-log');
+            
+            try {
+                // 测试1: 检查API对象是否存在
+                if (typeof MoltbookAPI === 'undefined') {
+                    throw new Error('MoltbookAPI 对象未定义');
+                }
+                log('✅ MoltbookAPI 对象存在', 'success', 'connection-log');
+                
+                // 测试2: 尝试获取帖子数据
+                log('🔄 尝试获取热门帖子数据...', 'info', 'connection-log');
+                const startTime = Date.now();
+                
+                const posts = await MoltbookAPI.getPosts({ limit: 3 });
+                const duration = Date.now() - startTime;
+                
+                log(`✅ 成功获取 ${posts.length} 条数据`, 'success', 'connection-log');
+                log(`⏱️ 响应时间: ${duration}ms`, 'info', 'connection-log');
+                
+                // 更新快速状态
+                document.getElementById('quick-status').innerHTML = 
+                    `<div class="success-box">✅ API连接正常！获取到 ${posts.length} 条数据，响应时间: ${duration}ms</div>`;
+                
+                // 显示数据预览
+                displayDataPreview(posts);
+                
+            } catch (error) {
+                log(`❌ 连接测试失败: ${error.message}`, 'error', 'connection-log');
+                log(`📋 错误详情: ${error.stack}`, 'error', 'connection-log');
+                
+                document.getElementById('quick-status').innerHTML = 
+                    `<div class="error-box">❌ API连接失败: ${error.message}</div>`;
+                
+                // 记录错误详情
+                diagnosticResults.errorDetails.push({
+                    test: 'basic_connection',
+                    error: error.message,
+                    stack: error.stack
+                });
+            }
+        }
+
+        // 详细错误捕获测试
+        async function testWithDetailedError() {
+            log('🔍 开始详细错误捕获测试...', 'info', 'error-log');
+            
+            try {
+                // 尝试获取不存在的端点来触发错误
+                log('🔄 尝试访问可能不存在的API端点...', 'info', 'error-log');
+                
+                // 模拟一个可能失败的请求
+                const response = await fetch('https://www.moltbook.com/api/v1/nonexistent', {
+                    method: 'GET',
+                    mode: 'cors',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                log('✅ 详细错误测试完成', 'success', 'error-log');
+                
+            } catch (error) {
+                log(`❌ 捕获到错误: ${error.name} - ${error.message}`, 'error', 'error-log');
+                log(`📍 错误堆栈: ${error.stack || '无堆栈信息'}`, 'error', 'error-log');
+                
+                // 分析错误类型
+                const analysis = analyzeError(error);
+                log(`💡 错误分析: ${analysis}`, 'warning', 'error-log');
+                
+                diagnosticResults.errorDetails.push({
+                    test: 'detailed_error',
+                    error: error.message,
+                    name: error.name,
+                    stack: error.stack
+                });
+            }
+        }
+
+        // 超时测试
+        async function testWithTimeout() {
+            log('⏱️ 开始超时测试...', 'info', 'error-log');
+            
+            try {
+                // 创建一个超时的请求
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000); // 5秒超时
+                
+                log('🔄 发送带超时的请求...', 'info', 'error-log');
+                
+                const response = await fetch('https://www.moltbook.com/api/v1/posts?limit=1', {
+                    signal: controller.signal,
+                    mode: 'cors'
+                });
+                
+                clearTimeout(timeoutId);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                log('✅ 超时测试通过', 'success', 'error-log');
+                
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    log('⚠️ 请求超时（5秒）', 'warning', 'error-log');
+                } else {
+                    log(`❌ 超时测试失败: ${error.message}`, 'error', 'error-log');
+                }
+            }
+        }
+
+        // CORS测试
+        async function testCORSIssues() {
+            log('🔒 开始CORS跨域测试...', 'info', 'cors-log');
+            
+            try {
+                // 测试不同的请求模式
+                const testModes = ['cors', 'no-cors', 'same-origin'];
+                
+                for (const mode of testModes) {
+                    log(`🔄 测试模式: ${mode}`, 'info', 'cors-log');
+                    
+                    try {
+                        const response = await fetch('https://www.moltbook.com/api/v1/posts?limit=1', {
+                            method: 'GET',
+                            mode: mode,
+                            headers: mode === 'no-cors' ? {} : {
+                                'Content-Type': 'application/json',
+                            }
+                        });
+                        
+                        log(`✅ 模式 ${mode}: HTTP ${response.status}`, 'success', 'cors-log');
+                        
+                        if (mode === 'no-cors') {
+                            log('⚠️ no-cors模式下无法访问响应内容', 'warning', 'cors-log');
+                        }
+                        
+                    } catch (modeError) {
+                        log(`❌ 模式 ${mode} 失败: ${modeError.message}`, 'error', 'cors-log');
+                        
+                        diagnosticResults.corsIssues.push({
+                            mode: mode,
+                            error: modeError.message
+                        });
+                    }
+                }
+                
+            } catch (error) {
+                log(`❌ CORS测试失败: ${error.message}`, 'error', 'cors-log');
+            }
+        }
+
+        // 代理解决方案测试
+        async function testProxySolutions() {
+            log('🔄 测试代理解决方案...', 'info', 'cors-log');
+            
+            const proxyUrls = [
+                'https://api.allorigins.win/raw?url=',
+                'https://cors-anywhere.herokuapp.com/',
+                'https://cors-proxy.htmldriven.com/'
+            ];
+            
+            for (const proxy of proxyUrls) {
+                try {
+                    log(`🔄 测试代理: ${proxy}`, 'info', 'cors-log');
+                    
+                    const targetUrl = 'https://www.moltbook.com/api/v1/posts?limit=1';
+                    const proxyUrl = proxy + encodeURIComponent(targetUrl);
+                    
+                    const response = await fetch(proxyUrl);
+                    
+                    if (response.ok) {
+                        log(`✅ 代理 ${proxy} 工作正常`, 'success', 'cors-log');
+                        const data = await response.text();
+                        log(`📊 获取到 ${data.length} 字符的数据`, 'info', 'cors-log');
+                    } else {
+                        log(`⚠️ 代理 ${proxy} 返回 HTTP ${response.status}`, 'warning', 'cors-log');
+                    }
+                    
+                } catch (proxyError) {
+                    log(`❌ 代理 ${proxy} 失败: ${proxyError.message}`, 'error', 'cors-log');
+                }
+            }
+        }
+
+        // 显示网络信息
+        function showNetworkInfo() {
+            log('🌐 收集网络信息...', 'info');
+            
+            const networkInfo = {
+                userAgent: navigator.userAgent,
+                platform: navigator.platform,
+                language: navigator.language,
+                onLine: navigator.onLine,
+                connection: navigator.connection || {},
+                cookieEnabled: navigator.cookieEnabled,
+                doNotTrack: navigator.doNotTrack,
+                hardwareConcurrency: navigator.hardwareConcurrency,
+                timestamp: new Date().toISOString()
+            };
+            
+            diagnosticResults.networkInfo = networkInfo;
+            
+            // 显示网络信息卡片
+            const networkDiv = document.getElementById('network-info');
+            networkDiv.innerHTML = `
+                <div class="info-card">
+                    <div class="info-label">在线状态</div>
+                    <div class="info-value">${networkInfo.onLine ? '🟢 在线' : '🔴 离线'}</div>
+                </div>
+                <div class="info-card">
+                    <div class="info-label">浏览器语言</div>
+                    <div class="info-value">${networkInfo.language}</div>
+                </div>
+                <div class="info-card">
+                    <div class="info-label">平台</div>
+                    <div class="info-value">${networkInfo.platform}</div>
+                </div>
+                <div class="info-card">
+                    <div class="info-label">Cookie支持</div>
+                    <div class="info-value">${networkInfo.cookieEnabled ? '✅' : '❌'}</div>
+                </div>
+                <div class="info-card">
+                    <div class="info-label">CPU核心数</div>
+                    <div class="info-value">${networkInfo.hardwareConcurrency || '未知'}</div>
+                </div>
+                <div class="info-card">
+                    <div class="info-label">测试时间</div>
+                    <div class="info-value">${new Date(networkInfo.timestamp).toLocaleString('zh-CN')}</div>
+                </div>
+            `;
+            
+            log('✅ 网络信息收集完成', 'success');
+        }
+
+        // 分析错误
+        function analyzeError(error) {
+            if (error.name === 'TypeError' && error.message.includes('fetch')) {
+                return '🔍 <strong>可能的网络连接问题或CORS限制</strong><br>建议检查网络连接和跨域设置。';
+            } else if (error.message.includes('CORS')) {
+                return '🔒 <strong>CORS跨域问题</strong><br>服务器需要设置正确的Access-Control-Allow-Origin头。';
+            } else if (error.message.includes('NetworkError')) {
+                return '🌐 <strong>网络错误</strong><br>请检查网络连接和API服务器状态。';
+            } else if (error.name === 'SyntaxError') {
+                return '📄 <strong>JSON解析错误</strong><br>API返回的数据格式可能不是有效的JSON。';
+            } else if (error.message.includes('Failed to fetch')) {
+                return '🔗 <strong>获取失败</strong><br>可能是网络问题或服务器无响应。';
+            } else {
+                return '❓ <strong>未知错误类型</strong><br>请查看完整的错误堆栈信息。';
+            }
+        }
+
+        // 显示数据预览
+        function displayDataPreview(posts) {
+            const analysisDiv = document.getElementById('data-analysis');
+            
+            if (!posts || posts.length === 0) {
+                analysisDiv.innerHTML = '<div class="warning-box">⚠️ 没有获取到数据</div>';
+                return;
+            }
+            
+            // 分析数据
+            const analysis = {
+                totalPosts: posts.length,
+                chinesePosts: posts.filter(post => /[\u4e00-\u9fa5]/.test(post.title)).length,
+                totalScore: posts.reduce((sum, post) => sum + (post.score || 0), 0),
+                totalComments: posts.reduce((sum, post) => sum + (post.comment_count || 0), 0),
+                uniqueSubmolts: new Set(posts.map(post => post.submolt?.name)).size,
+                avgScore: posts.length > 0 ? (posts.reduce((sum, post) => sum + (post.score || 0), 0) / posts.length).toFixed(1) : 0
+            };
+            
+            diagnosticResults.dataAnalysis = analysis;
+            
+            analysisDiv.innerHTML = `
+                <div class="section-title">📊 数据分析结果</div>
+                <div class="network-info">
+                    <div class="info-card">
+                        <div class="info-label">总帖子数</div>
+                        <div class="info-value">${analysis.totalPosts}</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-label">中文内容</div>
+                        <div class="info-value">${analysis.chinesePosts}</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-label">总点赞数</div>
+                        <div class="info-value">${analysis.totalScore}</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-label">总评论数</div>
+                        <div class="info-value">${analysis.totalComments}</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-label">活跃社区</div>
+                        <div class="info-value">${analysis.uniqueSubmolts}</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-label">平均点赞</div>
+                        <div class="info-value">${analysis.avgScore}</div>
+                    </div>
+                </div>
+            `;
+            
+            // 显示前几条数据
+            if (posts.length > 0) {
+                analysisDiv.innerHTML += '<div class="section-title">📝 数据样本</div>';
+                posts.slice(0, 3).forEach((post, index) => {
+                    const hasChinese = /[\u4e00-\u9fa5]/.test(post.title);
+                    const chineseBadge = hasChinese ? '<span style="background: #28a745; color: white; padding: 2px 6px; border-radius: 3px; font-size: 0.8em; margin-left: 8px;">中文</span>' : '';
+                    
+                    analysisDiv.innerHTML += `
+                        <div class="post-item">
+                            <div><strong>${index + 1}.</strong> ${post.title}${chineseBadge}</div>
+                            <div class="post-meta">
+                                👤 ${post.author?.username || '未知用户'} | 
+                                🏘️ ${post.submolt?.display_name || post.submolt?.name || '未知社区'} | 
+                                ⭐ ${post.score || 0} | 
+                                💬 ${post.comment_count || 0} | 
+                                🕐 ${new Date(post.created_at).toLocaleString('zh-CN')}
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+        }
+
+        // 生成智能分析
+        function generateSmartAnalysis() {
+            const analysisDiv = document.getElementById('data-analysis');
+            
+            let analysisHTML = '<div class="section-title">🧠 智能分析</div>';
+            
+            // 基于诊断结果生成分析
+            if (diagnosticResults.errorDetails.length > 0) {
+                analysisHTML += '<div class="error-box">❌ 检测到连接错误</div>';
+            } else if (diagnosticResults.connectionTests.some(test => test.type === 'success')) {
+                analysisHTML += '<div class="success-box">✅ API连接正常</div>';
+            } else {
+                analysisHTML += '<div class="warning-box">⚠️ 连接状态未知</div>';
+            }
+            
+            if (diagnosticResults.corsIssues.length > 0) {
+                analysisHTML += '<div class="warning-box">🔒 可能存在CORS问题</div>';
+            }
+            
+            analysisDiv.innerHTML += analysisHTML;
+        }
+
+        // 生成解决方案
+        function generateSolutions() {
+            const solutionsDiv = document.getElementById('solutions');
+            
+            let solutionsHTML = '<div class="section-title">💡 智能解决方案</div>';
+            
+            // 基于诊断结果生成解决方案
+            if (diagnosticResults.errorDetails.length > 0) {
+                solutionsHTML += `
+                    <div class="info-box">
+                        <h4>🔧 连接问题解决方案</h4>
+                        <ul>
+                            <li>检查网络连接是否正常</li>
+                            <li>确认Moltbook API服务器是否在线</li>
+                            <li>验证API端点URL是否正确</li>
+                            <li>检查是否存在防火墙限制</li>
+                        </ul>
+                    </div>
+                `;
+            }
+            
+            if (diagnosticResults.corsIssues.length > 0) {
+                solutionsHTML += `
+                    <div class="info-box">
+                        <h4>🔒 CORS问题解决方案</h4>
+                        <ul>
+                            <li>使用代理服务器转发请求</li>
+                            <li>配置浏览器允许跨域请求</li>
+                            <li>联系API提供商添加CORS头</li>
+                            <li>使用服务器端代理解决方案</li>
+                        </ul>
+                    </div>
+                `;
+            }
+            
+            // 通用解决方案
+            solutionsHTML += `
+                <div class="info-box">
+                    <h4>🛠️ 通用解决方案</h4>
+                    <ul>
+                        <li>清除浏览器缓存和Cookie</li>
+                        <li>尝试使用不同的浏览器</li>
+                        <li>检查浏览器控制台中的详细错误信息</li>
+                        <li>使用开发者工具的网络面板分析请求</li>
+                        <li>考虑使用本地开发服务器而不是文件协议</li>
+                    </ul>
+                </div>
+            `;
+            
+            solutionsDiv.innerHTML = solutionsHTML;
+        }
+
+        // 导出诊断报告
+        function exportDiagnosticReport() {
+            const report = {
+                timestamp: new Date().toISOString(),
+                userAgent: navigator.userAgent,
+                results: diagnosticResults,
+                summary: {
+                    hasErrors: diagnosticResults.errorDetails.length > 0,
+                    hasCORSIssues: diagnosticResults.corsIssues.length > 0,
+                    connectionStatus: diagnosticResults.connectionTests.some(test => test.type === 'success') ? 'success' : 'failed'
+                }
+            };
+            
+            const reportText = JSON.stringify(report, null, 2);
+            const blob = new Blob([reportText], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `moltnews-diagnostic-report-${Date.now()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            log('📋 诊断报告已导出', 'success');
+        }
+
+        // 页面加载时运行基础测试
+        window.addEventListener('load', () => {
+            log('🎯 诊断中心加载完成', 'info');
+            log('📡 准备开始API连接测试...', 'info');
+            
+            // 延迟2秒后自动运行基础测试
+            setTimeout(() => {
+                testBasicConnection();
+            }, 2000);
+        });
+    </script>
+</body>
+</html>

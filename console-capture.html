@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>控制台错误捕获 - MoltNews</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f6f6ef;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #ff6600;
+        }
+        .header h1 {
+            color: #ff6600;
+            margin: 0 0 10px 0;
+        }
+        .console-output {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'SF Mono', 'Monaco', 'Roboto Mono', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            max-height: 500px;
+            overflow-y: auto;
+            margin: 20px 0;
+        }
+        .console-line {
+            margin: 2px 0;
+            padding: 2px 0;
+        }
+        .console-error {
+            color: #f48771;
+        }
+        .console-warn {
+            color: #cca700;
+        }
+        .console-info {
+            color: #3794ff;
+        }
+        .console-log {
+            color: #d4d4d4;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        button {
+            background: #ff6600;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #e55a00;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-error {
+            background: #f48771;
+        }
+        .status-warn {
+            background: #cca700;
+        }
+        .status-info {
+            background: #3794ff;
+        }
+        .status-success {
+            background: #4ec9b0;
+        }
+        .error-summary {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+            color: #856404;
+        }
+        .section {
+            margin: 30px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        .section h3 {
+            color: #ff6600;
+            margin-top: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🖥️ 控制台错误捕获</h1>
+            <p>实时捕获和分析JavaScript控制台错误</p>
+        </div>
+
+        <div class="controls">
+            <button onclick="startCapturing()">▶️ 开始捕获</button>
+            <button onclick="stopCapturing()">⏸️ 停止捕获</button>
+            <button onclick="clearConsole()">🗑️ 清空控制台</button>
+            <button onclick="testRealDataPage()">🧪 测试真实数据页面</button>
+            <button onclick="exportConsoleLog()">📥 导出日志</button>
+        </div>
+
+        <div class="section">
+            <h3>📊 捕获状态</h3>
+            <div id="capture-status">
+                <span class="status-indicator status-info"></span>
+                等待开始捕获...
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>📝 控制台输出</h3>
+            <div id="console-output" class="console-output">
+                <div class="console-line console-info">控制台捕获就绪...</div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>📈 错误统计</h3>
+            <div id="error-stats">
+                <p>错误数量: <span id="error-count">0</span></p>
+                <p>警告数量: <span id="warn-count">0</span></p>
+                <p>信息数量: <span id="info-count">0</span></p>
+            </div>
+        </div>
+
+        <div class="section" id="error-analysis" style="display: none;">
+            <h3>🔍 错误分析</h3>
+            <div id="analysis-content"></div>
+        </div>
+    </div>
+
+    <script src="api/moltbook.js"></script>
+    <script src="utils/helpers.js"></script>
+    <script>
+        let isCapturing = false;
+        let consoleMessages = [];
+        let errorCount = 0;
+        let warnCount = 0;
+        let infoCount = 0;
+
+        // 保存原始的控制台方法
+        const originalConsole = {
+            log: console.log,
+            error: console.error,
+            warn: console.warn,
+            info: console.info
+        };
+
+        function addConsoleMessage(type, args) {
+            if (!isCapturing) return;
+
+            const message = {
+                type: type,
+                timestamp: new Date().toLocaleTimeString('zh-CN'),
+                content: Array.from(args).map(arg => {
+                    if (typeof arg === 'object') {
+                        try {
+                            return JSON.stringify(arg, null, 2);
+                        } catch (e) {
+                            return String(arg);
+                        }
+                    }
+                    return String(arg);
+                }).join(' '),
+                rawArgs: args
+            };
+
+            consoleMessages.push(message);
+            displayMessage(message);
+            
+            // 更新统计
+            if (type === 'error') errorCount++;
+            else if (type === 'warn') warnCount++;
+            else if (type === 'info') infoCount++;
+            
+            updateStats();
+        }
+
+        function displayMessage(message) {
+            const output = document.getElementById('console-output');
+            const line = document.createElement('div');
+            line.className = `console-line console-${message.type}`;
+            line.innerHTML = `[${message.timestamp}] ${message.content}`;
+            output.appendChild(line);
+            output.scrollTop = output.scrollHeight;
+        }
+
+        function updateStats() {
+            document.getElementById('error-count').textContent = errorCount;
+            document.getElementById('warn-count').textContent = warnCount;
+            document.getElementById('info-count').textContent = infoCount;
+            
+            if (errorCount > 0) {
+                analyzeErrors();
+            }
+        }
+
+        function startCapturing() {
+            isCapturing = true;
+            
+            // 重写控制台方法
+            console.log = function(...args) {
+                originalConsole.log.apply(console, args);
+                addConsoleMessage('log', args);
+            };
+            
+            console.error = function(...args) {
+                originalConsole.error.apply(console, args);
+                addConsoleMessage('error', args);
+            };
+            
+            console.warn = function(...args) {
+                originalConsole.warn.apply(console, args);
+                addConsoleMessage('warn', args);
+            };
+            
+            console.info = function(...args) {
+                originalConsole.info.apply(console, args);
+                addConsoleMessage('info', args);
+            };
+
+            // 捕获未处理的错误
+            window.addEventListener('error', function(event) {
+                addConsoleMessage('error', [`未捕获的错误: ${event.message} at ${event.filename}:${event.lineno}:${event.colno}`]);
+            });
+
+            // 捕获未处理的Promise拒绝
+            window.addEventListener('unhandledrejection', function(event) {
+                addConsoleMessage('error', [`未处理的Promise拒绝: ${event.reason}`]);
+            });
+
+            updateStatus('正在捕获中...', 'success');
+            log('控制台捕获已启动', 'info');
+        }
+
+        function stopCapturing() {
+            isCapturing = false;
+            
+            // 恢复原始的控制台方法
+            console.log = originalConsole.log;
+            console.error = originalConsole.error;
+            console.warn = originalConsole.warn;
+            console.info = originalConsole.info;
+
+            updateStatus('捕获已停止', 'warning');
+            log('控制台捕获已停止', 'info');
+        }
+
+        function clearConsole() {
+            consoleMessages = [];
+            errorCount = 0;
+            warnCount = 0;
+            infoCount = 0;
+            document.getElementById('console-output').innerHTML = '<div class="console-line console-info">控制台已清空...</div>';
+            updateStats();
+            document.getElementById('error-analysis').style.display = 'none';
+        }
+
+        function updateStatus(message, type) {
+            const statusDiv = document.getElementById('capture-status');
+            statusDiv.innerHTML = `<span class="status-indicator status-${type}"></span>${message}`;
+        }
+
+        function log(message, type = 'info') {
+            addConsoleMessage(type, [message]);
+        }
+
+        function analyzeErrors() {
+            const errorMessages = consoleMessages.filter(msg => msg.type === 'error').map(msg => msg.content);
+            
+            if (errorMessages.length === 0) return;
+
+            let analysis = '<h4>错误分析结果:</h4>';
+            
+            // 分析最常见的错误类型
+            const corsErrors = errorMessages.filter(msg => msg.includes('CORS')).length;
+            const networkErrors = errorMessages.filter(msg => msg.includes('fetch') || msg.includes('network')).length;
+            const jsonErrors = errorMessages.filter(msg => msg.includes('JSON')).length;
+            
+            if (corsErrors > 0) {
+                analysis += '<div style="background: #fff3cd; padding: 10px; margin: 10px 0; border-radius: 4px;">';
+                analysis += '<strong>🔒 CORS跨域问题检测</strong><br>';
+                analysis += '建议：使用代理服务器或联系API提供商添加CORS头';
+                analysis += '</div>';
+            }
+            
+            if (networkErrors > 0) {
+                analysis += '<div style="background: #f8d7da; padding: 10px; margin: 10px 0; border-radius: 4px;">';
+                analysis += '<strong>🌐 网络连接问题</strong><br>';
+                analysis += '建议：检查网络连接和API服务器状态';
+                analysis += '</div>';
+            }
+            
+            if (jsonErrors > 0) {
+                analysis += '<div style="background: #d1ecf1; padding: 10px; margin: 10px 0; border-radius: 4px;">';
+                analysis += '<strong>📄 JSON解析错误</strong><br>';
+                analysis += '建议：检查API返回的数据格式';
+                analysis += '</div>';
+            }
+
+            document.getElementById('analysis-content').innerHTML = analysis;
+            document.getElementById('error-analysis').style.display = 'block';
+        }
+
+        async function testRealDataPage() {
+            log('开始测试真实数据页面...', 'info');
+            
+            try {
+                // 测试Moltbook API
+                log('正在调用MoltbookAPI.getPosts()...', 'info');
+                const posts = await MoltbookAPI.getPosts({ limit: 3 });
+                
+                if (posts && posts.length > 0) {
+                    log(`✅ 成功获取 ${posts.length} 条数据`, 'success');
+                    log('第一条数据:', 'info');
+                    log(JSON.stringify(posts[0], null, 2), 'info');
+                } else {
+                    log('⚠️ 获取到空数据', 'warn');
+                }
+                
+            } catch (error) {
+                log(`❌ 测试失败: ${error.message}`, 'error');
+                log('错误堆栈:', 'error');
+                log(error.stack, 'error');
+            }
+        }
+
+        function exportConsoleLog() {
+            const exportData = {
+                timestamp: new Date().toISOString(),
+                userAgent: navigator.userAgent,
+                messages: consoleMessages,
+                stats: {
+                    error: errorCount,
+                    warn: warnCount,
+                    info: infoCount,
+                    total: consoleMessages.length
+                }
+            };
+
+            const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `console-log-${Date.now()}.json`;
+            a.click();
+            
+            URL.revokeObjectURL(url);
+            log('控制台日志已导出', 'success');
+        }
+
+        // 页面加载完成
+        window.addEventListener('load', () => {
+            log('控制台错误捕获系统已就绪', 'info');
+            log('点击"开始捕获"按钮开始记录控制台输出', 'info');
+        });
+    </script>
+</body>
+</html>

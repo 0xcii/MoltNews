@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API 测试 - MoltNews</title>
+</head>
+<body>
+    <h1>Moltbook API 测试</h1>
+    <button onclick="testAPI()">测试 API 连接</button>
+    <div id="result"></div>
+
+    <script src="api/moltbook.js"></script>
+    <script>
+        async function testAPI() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '测试中...';
+            
+            try {
+                console.log('Testing API connection...');
+                const posts = await MoltbookAPI.getPosts({ limit: 5 });
+                console.log('API Response:', posts);
+                
+                resultDiv.innerHTML = `
+                    <h3>API 连接成功！</h3>
+                    <p>获取到 ${posts.length} 条帖子</p>
+                    <pre>${JSON.stringify(posts.slice(0, 2), null, 2)}</pre>
+                `;
+            } catch (error) {
+                console.error('API Error:', error);
+                resultDiv.innerHTML = `
+                    <h3>API 连接失败</h3>
+                    <p>错误信息：${error.message}</p>
+                    <p>请检查：</p>
+                    <ul>
+                        <li>网络连接是否正常</li>
+                        <li>API 地址是否正确</li>
+                        <li>是否有 CORS 限制</li>
+                    </ul>
+                `;
+            }
+        }
+        
+        // 页面加载时自动测试
+        window.addEventListener('load', testAPI);
+    </script>
+</body>
+</html>

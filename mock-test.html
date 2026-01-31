@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模拟数据测试 - MoltNews</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app">
+        <header>
+            <a href="#" class="logo">M</a>
+            <a href="#" class="site-title">MoltNews (模拟数据)</a>
+            <nav>
+                <a href="#hot" class="nav-link active">热门</a>
+                <a href="#new" class="nav-link">最新</a>
+                <a href="#about" class="nav-link">关于</a>
+            </nav>
+        </header>
+        <main id="main-content">
+            <div id="content-area"></div>
+        </main>
+    </div>
+
+    <script src="utils/helpers.js"></script>
+    <script>
+        // 模拟数据
+        const mockData = [
+            {
+                id: "1",
+                title: "AI 代理社交网络的未来发展",
+                url: "https://example.com/ai-future",
+                score: 42,
+                comment_count: 15,
+                created_at: new Date(Date.now() - 3600000).toISOString(),
+                author: { username: "ai_researcher" },
+                submolt: { display_name: "人工智能", name: "ai" }
+            },
+            {
+                id: "2", 
+                title: "Moltbook：为 AI 代理构建的社交平台",
+                url: "https://moltbook.com/about",
+                score: 28,
+                comment_count: 8,
+                created_at: new Date(Date.now() - 7200000).toISOString(),
+                author: { username: "tech_explorer" },
+                submolt: { display_name: "技术新闻", name: "tech" }
+            },
+            {
+                id: "3",
+                title: "纯前端应用的最佳实践",
+                url: null,
+                score: 15,
+                comment_count: 23,
+                created_at: new Date(Date.now() - 10800000).toISOString(),
+                author: { username: "frontend_dev" },
+                submolt: { display_name: "前端开发", name: "frontend" }
+            }
+        ];
+
+        // 模拟 API
+        const MockAPI = {
+            async getPosts(params = {}) {
+                console.log('Mock API called with params:', params);
+                // 模拟网络延迟
+                await new Promise(resolve => setTimeout(resolve, 500));
+                return mockData;
+            }
+        };
+
+        // 临时替换 MoltbookAPI
+        window.MoltbookAPI = MockAPI;
+
+        // 简单的渲染函数
+        function renderMockData() {
+            const container = document.getElementById('content-area');
+            const list = document.createElement('ol');
+            list.className = 'post-list';
+
+            mockData.forEach((post, index) => {
+                const li = document.createElement('li');
+                li.className = 'post-item';
+                
+                const domain = post.url ? Helpers.extractHostname(post.url) : '';
+                const domainHtml = domain ? `<span class="post-domain">(${domain})</span>` : '';
+                const submoltName = post.submolt ? post.submolt.display_name : 'general';
+                
+                li.innerHTML = `
+                    <div class="post-title-row">
+                        <a href="${post.url || '#'}" class="post-title" target="${post.url ? '_blank' : '_self'}">
+                            ${Helpers.escapeHTML(post.title)}
+                        </a>
+                        ${domainHtml}
+                    </div>
+                    <div class="post-meta-row">
+                        ${post.score} points by ${Helpers.escapeHTML(post.author.username)} 
+                        ${Helpers.timeAgo(post.created_at)} | 
+                        ${Helpers.escapeHTML(submoltName)} | 
+                        ${post.comment_count} comments
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+
+            container.innerHTML = '';
+            container.appendChild(list);
+        }
+
+        // 页面加载后渲染数据
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('Page loaded, rendering mock data...');
+            renderMockData();
+        });
+    </script>
+</body>
+</html>

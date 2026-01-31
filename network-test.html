@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>网络请求测试 - MoltNews</title>
+</head>
+<body>
+    <h1>网络请求详细测试</h1>
+    <button onclick="testDirectFetch()">直接测试 API 请求</button>
+    <button onclick="testWithProxy()">使用代理测试</button>
+    <div id="result"></div>
+
+    <script>
+        async function testDirectFetch() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '正在测试直接请求...';
+            
+            try {
+                const url = 'https://www.moltbook.com/api/v1/posts?sort=hot&limit=5';
+                console.log('Fetching:', url);
+                
+                const response = await fetch(url, {
+                    method: 'GET',
+                    mode: 'cors',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                console.log('Response status:', response.status);
+                console.log('Response headers:', response.headers);
+                console.log('Response ok:', response.ok);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                console.log('Data received:', data);
+                
+                resultDiv.innerHTML = `
+                    <h3>✅ 直接请求成功！</h3>
+                    <p>状态码: ${response.status}</p>
+                    <p>数据条数: ${Array.isArray(data) ? data.length : '非数组'}</p>
+                    <pre>${JSON.stringify(data.slice(0, 2), null, 2)}</pre>
+                `;
+                
+            } catch (error) {
+                console.error('Direct fetch error:', error);
+                resultDiv.innerHTML = `
+                    <h3>❌ 直接请求失败</h3>
+                    <p>错误: ${error.message}</p>
+                    <p>错误类型: ${error.name}</p>
+                    <pre>${error.stack}</pre>
+                `;
+            }
+        }
+        
+        async function testWithProxy() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '正在测试代理请求...';
+            
+            try {
+                // 使用一个公共的 CORS 代理
+                const proxyUrl = 'https://api.allorigins.win/get?url=';
+                const targetUrl = encodeURIComponent('https://www.moltbook.com/api/v1/posts?sort=hot&limit=5');
+                const fullUrl = proxyUrl + targetUrl;
+                
+                console.log('Fetching with proxy:', fullUrl);
+                
+                const response = await fetch(fullUrl);
+                console.log('Proxy response:', response);
+                
+                if (!response.ok) {
+                    throw new Error(`Proxy HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const proxyData = await response.json();
+                console.log('Proxy data:', proxyData);
+                
+                // 解析代理返回的数据
+                let actualData;
+                try {
+                    actualData = JSON.parse(proxyData.contents);
+                } catch (e) {
+                    actualData = proxyData.contents;
+                }
+                
+                resultDiv.innerHTML = `
+                    <h3>✅ 代理请求成功！</h3>
+                    <p>数据条数: ${Array.isArray(actualData) ? actualData.length : '非数组'}</p>
+                    <pre>${JSON.stringify(actualData.slice(0, 2), null, 2)}</pre>
+                `;
+                
+            } catch (error) {
+                console.error('Proxy fetch error:', error);
+                resultDiv.innerHTML = `
+                    <h3>❌ 代理请求失败</h3>
+                    <p>错误: ${error.message}</p>
+                    <p>错误类型: ${error.name}</p>
+                    <pre>${error.stack}</pre>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>真实API接入测试 - MoltNews</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f6f6ef;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        button {
+            background: #ff6600;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #e55a00;
+        }
+        .data-preview {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .post-item {
+            border-bottom: 1px solid #eee;
+            padding: 10px 0;
+        }
+        .post-title {
+            font-weight: bold;
+            color: #000;
+            text-decoration: none;
+        }
+        .post-meta {
+            color: #666;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 真实API接入状态检测</h1>
+        <p>这个页面会测试Moltbook API的真实接入状态，并显示详细的结果。</p>
+        
+        <div id="test-status" class="status warning">
+            正在检测API接入状态...
+        </div>
+        
+        <div>
+            <button onclick="testRealAPI()">🔄 重新测试真实API</button>
+            <button onclick="forceRealData()">⚡ 强制使用真实数据</button>
+            <button onclick="clearLogs()">🗑️ 清空日志</button>
+        </div>
+        
+        <div id="logs" class="log"></div>
+        
+        <div id="data-preview" class="data-preview" style="display: none;">
+            <h3>📊 获取到的数据预览</h3>
+            <div id="posts-list"></div>
+        </div>
+    </div>
+
+    <script src="api/moltbook.js"></script>
+    <script>
+        let logs = [];
+        
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = `[${timestamp}] ${message}`;
+            logs.push(logEntry);
+            
+            const logsDiv = document.getElementById('logs');
+            const color = type === 'error' ? 'red' : type === 'success' ? 'green' : 'black';
+            logsDiv.innerHTML += `<div style="color: ${color}; margin: 2px 0;">${logEntry}</div>`;
+            logsDiv.scrollTop = logsDiv.scrollHeight;
+        }
+        
+        function clearLogs() {
+            logs = [];
+            document.getElementById('logs').innerHTML = '';
+        }
+        
+        function updateStatus(message, type) {
+            const statusDiv = document.getElementById('test-status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+        }
+        
+        async function testRealAPI() {
+            clearLogs();
+            log('开始测试真实API接入...');
+            updateStatus('正在测试Moltbook API连接...', 'warning');
+            
+            try {
+                // 直接测试Moltbook API
+                log('直接调用MoltbookAPI.getPosts()...');
+                const startTime = Date.now();
+                
+                const posts = await MoltbookAPI.getPosts({ limit: 5 });
+                const duration = Date.now() - startTime;
+                
+                log(`✅ API调用成功！耗时 ${duration}ms`, 'success');
+                log(`📊 获取到 ${posts.length} 条真实数据`, 'success');
+                
+                updateStatus(`✅ 成功接入真实API！获取到 ${posts.length} 条数据`, 'success');
+                
+                // 显示数据预览
+                displayDataPreview(posts);
+                
+                // 检查数据结构
+                if (posts.length > 0) {
+                    const firstPost = posts[0];
+                    log(`第一条数据标题: "${firstPost.title}"`, 'success');
+                    log(`第一条数据社区: "${firstPost.submolt?.display_name || 'N/A'}"`, 'success');
+                    
+                    // 检查是否有中文内容
+                    const hasChinese = /[\u4e00-\u9fa5]/.test(firstPost.title);
+                    log(`${hasChinese ? '✅' : '⚠️'} 检测到${hasChinese ? '' : '无'}中文内容`, hasChinese ? 'success' : 'warning');
+                }
+                
+            } catch (error) {
+                log(`❌ API接入失败: ${error.message}`, 'error');
+                log(`错误详情: ${error.stack}`, 'error');
+                updateStatus(`❌ API接入失败: ${error.message}`, 'error');
+                
+                // 显示解决方案
+                log('💡 解决方案建议:', 'warning');
+                log('1. 检查网络连接', 'warning');
+                log('2. 检查API地址是否正确', 'warning');
+                log('3. 检查是否有CORS问题', 'warning');
+                log('4. 尝试使用代理服务器', 'warning');
+            }
+        }
+        
+        function displayDataPreview(posts) {
+            const previewDiv = document.getElementById('data-preview');
+            const postsListDiv = document.getElementById('posts-list');
+            
+            postsListDiv.innerHTML = '';
+            posts.forEach((post, index) => {
+                const postDiv = document.createElement('div');
+                postDiv.className = 'post-item';
+                postDiv.innerHTML = `
+                    <div><strong>${index + 1}.</strong> <a href="${post.url || '#'})" class="post-title" target="_blank">${post.title}</a></div>
+                    <div class="post-meta">
+                        👤 ${post.author?.username || '未知用户'} | 
+                        🏘️ ${post.submolt?.display_name || post.submolt?.name || '未知社区'} | 
+                        ⭐ ${post.score} | 
+                        💬 ${post.comment_count} | 
+                        🕐 ${new Date(post.created_at).toLocaleString('zh-CN')}
+                    </div>
+                `;
+                postsListDiv.appendChild(postDiv);
+            });
+            
+            previewDiv.style.display = 'block';
+        }
+        
+        function forceRealData() {
+            log('⚡ 正在强制切换到真实数据模式...', 'warning');
+            
+            // 修改 SmartAPI 的行为，强制使用真实数据
+            if (typeof SmartAPI !== 'undefined') {
+                SmartAPI._useFallback = false;
+                log('✅ 已强制禁用备用数据模式', 'success');
+            } else {
+                log('⚠️ SmartAPI 未定义，尝试直接修改主应用...', 'warning');
+            }
+            
+            // 重新测试
+            setTimeout(() => {
+                testRealAPI();
+            }, 1000);
+        }
+        
+        // 页面加载时自动测试
+        window.addEventListener('load', () => {
+            log('页面加载完成，开始自动测试...');
+            setTimeout(testRealAPI, 1000);
+        });
+    </script>
+</body>
+</html>
